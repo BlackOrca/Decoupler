@@ -236,9 +236,9 @@ class Decoupler extends IPSModule
         $sourceId = $this->ReadPropertyInteger('Source');
         $isNumberVariable = false;
         
-        if($sourceId != 0)
-        {        
-            $sourceType = IPS_GetVariable($sourceId)['VariableType'];       
+        if($sourceId != 0 && IPS_VariableExists($sourceId))
+        {
+            $sourceType = IPS_GetVariable($sourceId)['VariableType'];
             $isNumberVariable = $sourceType == VARIABLETYPE_INTEGER || $sourceType == VARIABLETYPE_FLOAT;
         }
         

@@ -6,6 +6,7 @@
             "Value": "Wert",
             "Decoupler": "Entkoppler",
             "No Source Variable selected": "Keine Quellvariable ausgewählt",
+            "Source Variable type is not supported (only Boolean, Integer and Float)": "Typ der Quellvariable wird nicht unterstützt (nur Boolean, Integer und Float)",
             "This module is only for the not Commercial use!": "Dieses Modul darf Ausschließlich für den nicht Kommerziellen Einsatz genutzt werden!",
             "Low Filter Active": "Unteren Filter nutzen",
             "Low Filter Value": "Unterer Filter Wert",

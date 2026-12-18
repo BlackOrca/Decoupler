@@ -39,30 +39,35 @@ class Decoupler extends IPSModule
         parent::ApplyChanges();
 
         $sourceId = $this->ReadPropertyInteger('Source');
-      
+
+        //Unregister first: messages and references of the previous source
+        foreach ($this->GetMessageList() as $senderID => $messages) {
+            foreach ($messages as $message) {
+                $this->UnregisterMessage($senderID, $message);
+            }
+        }
+        foreach ($this->GetReferenceList() as $referenceID) {
+            $this->UnregisterReference($referenceID);
+        }
+
         if (!IPS_VariableExists($sourceId)) {
             $this->SetStatus(200);
             return;
-        } 
-        else {
-            $this->SetStatus(102);
         }
+
+        if (!in_array(IPS_GetVariable($sourceId)['VariableType'], [VARIABLETYPE_BOOLEAN, VARIABLETYPE_INTEGER, VARIABLETYPE_FLOAT])) {
+            $this->SetStatus(201);
+            return;
+        }
+
+        $this->SetStatus(102);
 
         $this->MaintainValueVariable($sourceId);
-
-        //Unregister first
-        foreach ($this->GetMessageList() as $senderID => $messages) {
-            foreach ($messages as $message) {
-                $this->UnregisterMessage($senderID, $message);                
-            }
-        }
-        if($sourceId > 0)
-            $this->UnregisterReference($sourceId);
 
         //Register
         $this->RegisterMessage($sourceId, VM_UPDATE);
         $this->RegisterReference($sourceId);
-      
+
         $this->Filter();
     }
 
@@ -181,9 +186,12 @@ class Decoupler extends IPSModule
         else if($sourceInfo['VariableProfile'] != "")
             $variableProfile = $sourceInfo['VariableProfile'];
         
-        $this->UnregisterVariable('Value');
-        
-            //0: Boolean, 1: Integer, 2: Float, 3: String
+        //Only recreate the variable if the type changed, otherwise ID, links and archive data would be lost
+        $valueId = @$this->GetIDForIdent('Value');
+        if ($valueId !== false && IPS_GetVariable($valueId)['VariableType'] != $sourceInfo['VariableType'])
+            $this->UnregisterVariable('Value');
+
+        //0: Boolean, 1: Integer, 2: Float, 3: String
         if($sourceInfo['VariableType'] == 1) $this->RegisterVariableInteger('Value', 'Value', $variableProfile, 0);
         else if($sourceInfo['VariableType'] == 2) $this->RegisterVariableFloat('Value', 'Value', $variableProfile, 0);
         else if($sourceInfo['VariableType'] == 0) $this->RegisterVariableBoolean('Value', 'Value', $variableProfile, 0);

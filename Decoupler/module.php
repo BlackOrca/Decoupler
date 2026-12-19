@@ -147,6 +147,8 @@ class Decoupler extends IPSModule
             if (!$this->FilterNumber($sourceValue)) {
                 return false;
             }
+            //Kept in memory only: it changes with every value and must not be written to the settings each time
+            $this->SetBuffer('LastAcceptedValue', json_encode((float) $sourceValue));
         }
 
         return $this->Map($sourceValue);
@@ -164,16 +166,14 @@ class Decoupler extends IPSModule
         }
 
         if ($this->ReadPropertyBoolean('IsMaxValueChangeActive')) {
-            $oldValue = $this->GetValue('Value');
-
-            if ($this->ReadPropertyBoolean('UseValueInverting')) {
-                $oldValue = $oldValue * -1;
-            }
-
-            $maxChange = $this->ReadPropertyFloat('MaxValueChange');
-            $this->SendDebug('MaxChange', (string) $maxChange, 0);
-            if (abs($oldValue - $value) > $maxChange) {
-                return false;
+            //Compare with the last accepted source value, so switching the inverting on or off does not block the filter
+            $lastValue = $this->GetLastAcceptedValue();
+            if ($lastValue !== null) {
+                $maxChange = $this->ReadPropertyFloat('MaxValueChange');
+                $this->SendDebug('MaxChange', 'last: ' . $lastValue . ', new: ' . $value . ', max: ' . $maxChange, 0);
+                if (abs($lastValue - $value) > $maxChange) {
+                    return false;
+                }
             }
         }
 
@@ -234,6 +234,7 @@ class Decoupler extends IPSModule
         $valueId = $this->GetValueVariableID();
         if ($valueId !== false && IPS_GetVariable($valueId)['VariableType'] != $sourceInfo['VariableType']) {
             $this->UnregisterVariable('Value');
+            $this->SetBuffer('LastAcceptedValue', '');
         }
 
         switch ($sourceInfo['VariableType']) {
@@ -251,6 +252,31 @@ class Decoupler extends IPSModule
         }
 
         $this->WriteAttributeInteger('SelectedType', $sourceInfo['VariableType']);
+    }
+
+    /**
+     * Last source value that passed all filters. After a restart the buffer is empty, then it is derived
+     * from the decoupled variable. A new decoupled variable that was never written has no reference value,
+     * so its first value is taken over.
+     */
+    private function GetLastAcceptedValue(): ?float
+    {
+        $buffer = $this->GetBuffer('LastAcceptedValue');
+        if ($buffer !== '') {
+            return (float) json_decode($buffer);
+        }
+
+        $valueId = $this->GetValueVariableID();
+        if ($valueId === false || IPS_GetVariable($valueId)['VariableUpdated'] == 0) {
+            return null;
+        }
+
+        $lastValue = (float) GetValue($valueId);
+        if ($this->ReadPropertyBoolean('UseValueInverting')) {
+            $lastValue = $lastValue * -1;
+        }
+
+        return $lastValue;
     }
 
     /**

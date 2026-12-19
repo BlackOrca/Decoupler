@@ -20,6 +20,7 @@ Mirrors a source variable to its own decoupled variable and filters out implausi
 - Die entkoppelte Variable behält ihre ID. Bisher wurde sie bei jedem Übernehmen, Symcon-Start und Modul-Update neu angelegt, Verknüpfungen zeigten dann ins Leere und das Archiv hing an der alten ID. Jetzt wird sie nur noch neu angelegt, wenn die Quelle einen anderen Typ hat.
 - Beim Wechsel der Quelle wird die alte Quelle nicht mehr als Referenz geführt.
 - Eine nicht unterstützte Quelle (z. B. String) setzt den Status 201, statt die entkoppelte Variable zu löschen.
+- Maximale Änderung: Sie wird jetzt am zuletzt übernommenen Quellwert gemessen. Bisher verwarf der Filter nach dem Einschalten des Invertierens jeden Wert, und eine neue Instanz übernahm keinen Wert, der weiter als die erlaubte Änderung von 0 entfernt war.
 - Neu gegliedertes Konfigurationsformular mit Vorschau der aktuellen Werte.
 - Überarbeitete Dokumentation.
 

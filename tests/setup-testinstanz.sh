@@ -38,18 +38,43 @@ check 70 70      # Sprung 9.5 -> durchgereicht
 check 95 70      # Sprung 25 -> verworfen
 check 85 85      # Sprung 15 -> durchgereicht
 
-# Invertieren (Zahl): Ausgabe = Eingabe * -1
-r IPS_SetProperty "[$INST,\"IsMaxValueChangeActive\",false]" >/dev/null
+# Invertieren bei aktiver maximaler Änderung einschalten (Ausgabe steht bei 85):
+# Der aktuelle Quellwert 85 muss sofort invertiert übernommen werden.
 r IPS_SetProperty "[$INST,\"UseValueInverting\",true]" >/dev/null
-r IPS_ApplyChanges "[$INST]" >/dev/null
-check 80 -80     # invertiert durchgereicht
-check 150 -80    # über Obergrenze -> verworfen
+r IPS_ApplyChanges "[$INST]" >/dev/null; sleep 0.5
+got=$(r GetValue "[$VAL]")
+if [ "$(jq -n "$got == -85")" = true ]; then echo "OK   Invertieren eingeschaltet -> $got"; else echo "FAIL Invertieren eingeschaltet -> $got (erwartet -85)"; fail=1; fi
+check 95 -95     # Sprung 10 -> invertiert durchgereicht
+check 150 -95    # über Obergrenze -> verworfen
+check 60 -95     # Sprung 35 -> verworfen
+check 80 -80     # Sprung 15 zum letzten übernommenen Wert 95 -> durchgereicht
 
-# Invertieren + maximale Änderung: Sprung wird am nicht invertierten Wert gemessen
-r IPS_SetProperty "[$INST,\"IsMaxValueChangeActive\",true]" >/dev/null
-r IPS_ApplyChanges "[$INST]" >/dev/null
-check 95 -95     # Sprung 15 -> durchgereicht
-check 50 -95     # Sprung 45 -> verworfen
+# Invertieren wieder ausschalten: aktueller Quellwert 80 wird sofort normal übernommen
+r IPS_SetProperty "[$INST,\"UseValueInverting\",false]" >/dev/null
+r IPS_ApplyChanges "[$INST]" >/dev/null; sleep 0.5
+got=$(r GetValue "[$VAL]")
+if [ "$(jq -n "$got == 80")" = true ]; then echo "OK   Invertieren ausgeschaltet -> $got"; else echo "FAIL Invertieren ausgeschaltet -> $got (erwartet 80)"; fail=1; fi
+
+# Neue Instanz mit aktiver maximaler Änderung: der erste Wert weit weg von 0 wird übernommen
+MSRC=$(r IPS_CreateVariable '[2]'); r IPS_SetName "[$MSRC,\"Quelle Max\"]" >/dev/null
+r SetValue "[$MSRC,500]" >/dev/null
+MINST=$(r IPS_CreateInstance "[\"$MOD\"]"); r IPS_SetName "[$MINST,\"Decoupler Max\"]" >/dev/null
+r IPS_SetProperty "[$MINST,\"Source\",$MSRC]" >/dev/null
+r IPS_SetProperty "[$MINST,\"IsMaxValueChangeActive\",true]" >/dev/null
+r IPS_SetProperty "[$MINST,\"MaxValueChange\",10]" >/dev/null
+r IPS_ApplyChanges "[$MINST]" >/dev/null; sleep 0.5
+MVAL=$(r IPS_GetObjectIDByIdent "[\"Value\",$MINST]")
+got=$(r GetValue "[$MVAL]")
+if [ "$(jq -n "$got == 500")" = true ]; then echo "OK   neue Instanz übernimmt ersten Wert -> $got"; else echo "FAIL neue Instanz übernimmt ersten Wert -> $got (erwartet 500)"; fail=1; fi
+SRC=$MSRC VAL=$MVAL
+check 505 505    # Sprung 5 -> durchgereicht
+check 600 505    # Sprung 95 -> verworfen
+
+# Nach einem Neustart ist der Puffer leer: Vergleichswert kommt aus der entkoppelten Variable (505)
+echo "Neustart von Symcon ..."; symcon-test restart >/dev/null 2>&1
+for i in $(seq 1 60); do [ "$(symcon-test rpc IPS_GetKernelRunlevel 2>/dev/null | jq '.result')" = "10103" ] && break; sleep 2; done
+check 700 505    # Sprung 195 -> verworfen
+check 512 512    # Sprung 7 -> durchgereicht
 
 # Boolean-Quelle mit Invertieren
 BSRC=$(r IPS_CreateVariable '[0]'); r IPS_SetName "[$BSRC,\"Quelle Bool\"]" >/dev/null

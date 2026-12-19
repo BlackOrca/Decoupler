@@ -60,7 +60,7 @@ Unter „Instanz hinzufügen“ kann das Modul „Entkoppler“ mithilfe des Sch
 | ----------------------- | ----------------------------------------------------------------------------------------------------- |
 | Untergrenze             | Werte kleiner oder gleich diesem Wert werden ignoriert                                                |
 | Obergrenze              | Werte größer oder gleich diesem Wert werden ignoriert                                                 |
-| Maximale Änderung       | Weicht ein neuer Wert um mehr als diesen Betrag vom aktuellen Wert der entkoppelten Variable ab, wird er ignoriert |
+| Maximale Änderung       | Weicht ein neuer Wert um mehr als diesen Betrag vom zuletzt übernommenen Wert ab, wird er ignoriert. Eine neu angelegte entkoppelte Variable übernimmt den ersten Wert ohne diese Prüfung. |
 | Diese Werte ignorieren  | Liste einzelner Werte, die nie übernommen werden                                                       |
 
 Das Wertfeld eines Filters ist erst bearbeitbar, wenn der Schalter des Filters eingeschaltet ist.
@@ -69,7 +69,7 @@ Das Wertfeld eines Filters ist erst bearbeitbar, wenn der Schalter des Filters e
 
 | Einstellung                     | Beschreibung |
 | ------------------------------- | ------------ |
-| Wert invertieren                | Zahlen werden mit -1 multipliziert, Boolean-Werte umgekehrt. Die maximale Änderung wird am nicht invertierten Wert gemessen. |
+| Wert invertieren                | Zahlen werden mit -1 multipliziert, Boolean-Werte umgekehrt. Die maximale Änderung wird am Wert der Quelle gemessen, das Ein- und Ausschalten des Invertierens beeinflusst sie also nicht. |
 | Typ und Profil beibehalten      | Die entkoppelte Variable behält Typ und Profil, auch wenn eine Quelle mit anderem Typ oder Profil gewählt wird. Erst einschalten, wenn die entkoppelte Variable angelegt ist. |
 
 Ohne „Typ und Profil beibehalten“ gilt: Wechselt man auf eine Quelle **gleichen Typs**, bleibt die entkoppelte Variable mit ID und Archiv erhalten, nur das Profil wird übernommen. Nur bei einer Quelle **anderen Typs** wird die Variable neu angelegt.
@@ -105,7 +105,7 @@ The module mirrors a source variable to its own **decoupled variable** and filte
 
 - Source variables of type Boolean, Integer and Float.
 - The decoupled variable takes over type and profile of the source (a custom profile takes precedence).
-- Filters for Integer and Float: lower limit (`<=`), upper limit (`>=`), maximum change between two values, and a list of values to ignore.
+- Filters for Integer and Float: lower limit (`<=`), upper limit (`>=`), maximum change compared to the last accepted value, and a list of values to ignore.
 - Invert: numbers are multiplied by -1, Boolean values are negated.
 - Preview of the current source and decoupled value in the configuration form.
 

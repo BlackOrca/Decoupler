@@ -1,17 +1,36 @@
 # Entkoppler für IP-Symcon | Decoupler for IP-Symcon
 
-Quellvariablen Filtern und auf eine neue Variable Mappen.
-Wer kennt es nicht. Man hat ein Gerät und das Gerät hat Variablen. Man loggt diese Variable Tage, Monate oder Jahre. Dann geht das Gerät kaputt. Man tauscht es aus und ja man löscht eventuell das Gerät und das Archiv ist eventuell auch weg.
-Oder man verwendet diese Variable in etlichen Scripten oder Automationen jeglicher Art.
-Oder man bekommt ab und zu Werte von diesem Gerät die absolut nicht in dem Bereich sind wo sie sein sollten. Statt maximal 1000 Watt von diesem Gerät bekommt man einen Mond-Wert von 85965824584. Wenn das auffällt geht`s ans Archiv und man muss diesen Wert suchen und löschen.
-Ich möchte in Zukunft einige Werte "Entkoppeln".
-Das Modul ermöglicht:
-    - Ausfiltern von Werten Unterhalb eines Wertes
-    - Ausfiltern von Werten Oberhalb eines Wertes
-    - Invertieren des Entkoppelten Wertes
-    - Initial wird das Profil und Typ in die Entkoppelte Variable übernommen
-    - Jegliche anschließende Veränderung durch Typ oder Profiländerung kann über eine Checkbox unterbunden werden
+Spiegelt eine Quellvariable auf eine eigene, entkoppelte Variable und filtert dabei unplausible Werte heraus.
+Archiv, Skripte und Visualisierung hängen an der entkoppelten Variable. Bei einem Gerätetausch wählt man nur eine neue Quelle, und Ausreißer landen gar nicht erst im Archiv.
 
----
+Mirrors a source variable to its own decoupled variable and filters out implausible values.
 
-Map and Filter a Variable to a new Variable.
+## Module
+
+| Modul | Beschreibung |
+| ----- | ------------ |
+| [Entkoppler](Decoupler/README.md) | Filter (Untergrenze, Obergrenze, maximale Änderung, Liste zu ignorierender Werte), Invertieren, Vorschau |
+
+![Konfigurationsformular](Decoupler/form.png)
+
+## Änderungen
+
+### 1.1
+
+- Die entkoppelte Variable behält ihre ID. Bisher wurde sie bei jedem Übernehmen, Symcon-Start und Modul-Update neu angelegt, Verknüpfungen zeigten dann ins Leere und das Archiv hing an der alten ID. Jetzt wird sie nur noch neu angelegt, wenn die Quelle einen anderen Typ hat.
+- Beim Wechsel der Quelle wird die alte Quelle nicht mehr als Referenz geführt.
+- Eine nicht unterstützte Quelle (z. B. String) setzt den Status 201, statt die entkoppelte Variable zu löschen.
+- Neu gegliedertes Konfigurationsformular mit Vorschau der aktuellen Werte.
+- Überarbeitete Dokumentation.
+
+### 1.0
+
+- Erste Version.
+
+## Tests
+
+Im Ordner `tests/` liegen Skripte für eine Symcon-Testinstanz (`symcon-test`), die Filter, Invertieren und den Erhalt der Variablen-ID prüfen.
+
+## Lizenz
+
+Das Modul darf ausschließlich nicht-kommerziell genutzt werden.

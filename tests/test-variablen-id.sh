@@ -4,7 +4,7 @@
 # Aufruf: tests/test-variablen-id.sh  (Instanz muss laufen: symcon-test up Decoupler)
 set -uo pipefail
 MOD='{3618FEA5-0016-41D5-A366-DFE95D22767B}'
-r() { symcon-test rpc "$@" | jq -c '.result // .error'; }
+r() { symcon-test rpc "$@" | jq -c 'if has("result") then .result else .error end'; }
 fail=0
 ok()   { echo "OK   $1"; }
 bad()  { echo "FAIL $1"; fail=1; }
@@ -16,7 +16,7 @@ B1=$(r IPS_CreateVariable '[0]'); r IPS_SetName "[$B1,\"Quelle Bool\"]" >/dev/nu
 S1=$(r IPS_CreateVariable '[3]'); r IPS_SetName "[$S1,\"Quelle String\"]" >/dev/null
 INST=$(r IPS_CreateInstance "[\"$MOD\"]"); r IPS_SetName "[$INST,\"Decoupler ID-Test\"]" >/dev/null
 valId()  { r IPS_GetObjectIDByIdent "[\"Value\",$INST]"; }
-refs()   { r IPS_GetInstance "[$INST]" >/dev/null; symcon-test rpc IPS_GetReferenceList "[$INST]" 2>/dev/null | jq -c '.result // .error'; }
+refs()   { r IPS_GetInstance "[$INST]" >/dev/null; symcon-test rpc IPS_GetReferenceList "[$INST]" 2>/dev/null | jq -c 'if has("result") then .result else .error end'; }
 status() { symcon-test rpc IPS_GetInstance "[$INST]" | jq '.result.InstanceStatus'; }
 setSrc() { r IPS_SetProperty "[$INST,\"Source\",$1]" >/dev/null; r IPS_ApplyChanges "[$INST]" >/dev/null; }
 

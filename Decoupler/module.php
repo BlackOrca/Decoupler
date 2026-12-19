@@ -1,15 +1,18 @@
 <?php
 
 declare(strict_types=1);
+
 class Decoupler extends IPSModule
 {
+    private const SUPPORTED_TYPES = [VARIABLETYPE_BOOLEAN, VARIABLETYPE_INTEGER, VARIABLETYPE_FLOAT];
+
     public function Create()
     {
         //Never delete this line!
         parent::Create();
 
         $this->RegisterPropertyInteger('Source', 0);
-        
+
         $this->RegisterPropertyBoolean('IsLowFilterActive', false);
         $this->RegisterPropertyFloat('LowFilterValue', 0);
 
@@ -20,7 +23,7 @@ class Decoupler extends IPSModule
         $this->RegisterPropertyFloat('MaxValueChange', 0);
 
         $this->RegisterPropertyString('ListOfIgnoreValues', '');
-        
+
         $this->RegisterAttributeInteger('SelectedType', 1);
         $this->RegisterPropertyBoolean('IsSelectedTypeLocked', false);
 
@@ -55,7 +58,7 @@ class Decoupler extends IPSModule
             return;
         }
 
-        if (!in_array(IPS_GetVariable($sourceId)['VariableType'], [VARIABLETYPE_BOOLEAN, VARIABLETYPE_INTEGER, VARIABLETYPE_FLOAT])) {
+        if (!in_array(IPS_GetVariable($sourceId)['VariableType'], self::SUPPORTED_TYPES)) {
             $this->SetStatus(201);
             return;
         }
@@ -69,196 +72,246 @@ class Decoupler extends IPSModule
         $this->RegisterReference($sourceId);
 
         $this->Filter();
-    }
-
-    private function Filter(): bool
-    {
-        $sourceId = $this->ReadPropertyInteger('Source');
-
-        if (!IPS_VariableExists($sourceId)) return false;
-
-        $sourceValue = GetValue($sourceId);
-
-        if($this->ReadAttributeInteger('SelectedType') == VARIABLETYPE_INTEGER || $this->ReadAttributeInteger('SelectedType') == VARIABLETYPE_FLOAT)
-        {
-            if(!$this->FilterNumber($sourceValue))
-                return false;
-        }        
-        
-        return $this->Map($sourceValue);
-    }
-
-    private function FilterNumber($value): bool
-    {
-        $str = $this->ReadPropertyString('ListOfIgnoreValues');
-        if($str != "")
-        {
-            $ignoreValues = @json_decode($str);
-            
-            if($ignoreValues !== false)
-            {
-                foreach($ignoreValues as $ignoreValue)
-                {
-                    if($value == $ignoreValue->Value)
-                        return false;
-                }
-            }
-        }
-
-        if($this->ReadPropertyBoolean('IsMaxValueChangeActive'))
-        {
-            $oldValue = $this->GetValue('Value');
-
-            if($this->ReadPropertyBoolean('UseValueInverting'))
-                $oldValue = $oldValue * -1;
-
-            $maxChange = $this->ReadPropertyFloat('MaxValueChange');            
-            $this->SendDebug('MaxChange', $maxChange, 0);
-            if(abs($oldValue - $value) > $maxChange)
-                return false;
-        }
-
-        if($this->ReadPropertyBoolean('IsLowFilterActive'))
-        {
-            if($value <= $this->ReadPropertyFloat('LowFilterValue'))
-                return false;
-        }
-
-        if($this->ReadPropertyBoolean('IsHighFilterActive'))
-        {
-            if($value >= $this->ReadPropertyFloat('HighFilterValue'))
-                return false;
-        }
-
-        return true;
-    }
-
-    private function Map($value): bool
-    {  
-        $oldValue = $this->GetValue('Value');
-        
-        //- 1 zu 1 
-        //Invertieren bool != bool oder *-1
-        //Immer Aktuallisieren oder nur bei werte änderung
-
-        if(!$this->ReadPropertyBoolean('UseValueInverting'))
-        {
-            if($oldValue != $value) $this->SetValue('Value', $value);
-            return true;
-        }        
-        
-        if($this->ReadAttributeInteger('SelectedType') == VARIABLETYPE_INTEGER || $this->ReadAttributeInteger('SelectedType') == VARIABLETYPE_FLOAT)
-        {
-            $newValue = $value *-1;
-            if($newValue != $oldValue) $this->SetValue('Value', $newValue);
-            return true;
-        }
-        
-        if($this->ReadAttributeInteger('SelectedType') == VARIABLETYPE_BOOLEAN)
-        {
-            $newBoolValue = !$value;
-            if($newBoolValue != $oldValue) $this->SetValue('Value', $newBoolValue);
-            return true;
-        }                
-    
-        return true;
+        $this->UpdatePreview();
     }
 
     public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
     {
         $this->SendDebug('Sender ' . $SenderID, 'Message ' . $Message, 0);
+
         if ($Message === VM_UPDATE) {
             $this->Filter();
+            $this->UpdatePreview();
         }
     }
 
-    private function MaintainValueVariable($sourceId)
+    public function RequestAction($Ident, $Value)
     {
-        if($this->ReadPropertyBoolean('IsSelectedTypeLocked'))
-            return;
+        //Callbacks of the configuration form
+        switch ($Ident) {
+            case 'SourceChanged':
+                $this->UpdateFilterVisibility((int) $Value);
+                break;
+            case 'ToggleLowFilter':
+                $this->UpdateFormField('LowFilterValue', 'enabled', (bool) $Value);
+                break;
+            case 'ToggleHighFilter':
+                $this->UpdateFormField('HighFilterValue', 'enabled', (bool) $Value);
+                break;
+            case 'ToggleMaxValueChange':
+                $this->UpdateFormField('MaxValueChange', 'enabled', (bool) $Value);
+                break;
+            default:
+                throw new Exception('Invalid Ident');
+        }
+    }
 
-        //Get Variable infos to define the output value type and profile
-        $sourceInfo = IPS_GetVariable($sourceId);
-        
-        $variableProfile = "";
-        if($sourceInfo['VariableCustomProfile'] != "")
-            $variableProfile = $sourceInfo['VariableCustomProfile'];
-        else if($sourceInfo['VariableProfile'] != "")
-            $variableProfile = $sourceInfo['VariableProfile'];
-        
-        //Only recreate the variable if the type changed, otherwise ID, links and archive data would be lost
-        $valueId = @$this->GetIDForIdent('Value');
-        if ($valueId !== false && IPS_GetVariable($valueId)['VariableType'] != $sourceInfo['VariableType'])
-            $this->UnregisterVariable('Value');
-
-        //0: Boolean, 1: Integer, 2: Float, 3: String
-        if($sourceInfo['VariableType'] == 1) $this->RegisterVariableInteger('Value', 'Value', $variableProfile, 0);
-        else if($sourceInfo['VariableType'] == 2) $this->RegisterVariableFloat('Value', 'Value', $variableProfile, 0);
-        else if($sourceInfo['VariableType'] == 0) $this->RegisterVariableBoolean('Value', 'Value', $variableProfile, 0);
-        else return;
-
-        $this->WriteAttributeInteger('SelectedType', $sourceInfo['VariableType']);
-    }    
-
-    public function VariableSelected(int $ident) : bool
+    /**
+     * Kept for compatibility with older forms and scripts (DC_VariableSelected).
+     */
+    public function VariableSelected(int $ident): bool
     {
         $this->SendDebug('VariableSelected', 'Ident: ' . $ident, 0);
-        $sourceType = IPS_GetVariable($ident)['VariableType'];
-
-        switch($sourceType)
-        {
-            case VARIABLETYPE_BOOLEAN:
-                $this->UpdateFormField('IsLowFilterActive', 'visible', false);
-                $this->UpdateFormField('LowFilterValue', 'visible', false);
-                $this->UpdateFormField('IsHighFilterActive', 'visible', false);
-                $this->UpdateFormField('HighFilterValue', 'visible', false);
-                $this->UpdateFormField('IsMaxValueChangeActive', 'visible', false); 
-                $this->UpdateFormField('MaxValueChange', 'visible', false);    
-                $this->UpdateFormField('ListOfIgnoreValues', 'visible', false);                 
-                break;
-            case VARIABLETYPE_INTEGER:
-                $this->UpdateFormField('IsLowFilterActive', 'visible', true);
-                $this->UpdateFormField('LowFilterValue', 'visible', true);
-                $this->UpdateFormField('IsHighFilterActive', 'visible', true);
-                $this->UpdateFormField('HighFilterValue', 'visible', true);
-                $this->UpdateFormField('IsMaxValueChangeActive', 'visible', true); 
-                $this->UpdateFormField('MaxValueChange', 'visible', true);    
-                $this->UpdateFormField('ListOfIgnoreValues', 'visible', true);
-                break;
-            case VARIABLETYPE_FLOAT:
-                $this->UpdateFormField('IsLowFilterActive', 'visible', true);
-                $this->UpdateFormField('LowFilterValue', 'visible', true);
-                $this->UpdateFormField('IsHighFilterActive', 'visible', true);
-                $this->UpdateFormField('HighFilterValue', 'visible', true);
-                $this->UpdateFormField('IsMaxValueChangeActive', 'visible', true); 
-                $this->UpdateFormField('MaxValueChange', 'visible', true);    
-                $this->UpdateFormField('ListOfIgnoreValues', 'visible', true);
-                break;
-        }
+        $this->UpdateFilterVisibility($ident);
 
         return true;
     }
 
     public function GetConfigurationForm()
     {
-        $sourceId = $this->ReadPropertyInteger('Source');
-        $isNumberVariable = false;
-        
-        if($sourceId != 0 && IPS_VariableExists($sourceId))
-        {
-            $sourceType = IPS_GetVariable($sourceId)['VariableType'];
-            $isNumberVariable = $sourceType == VARIABLETYPE_INTEGER || $sourceType == VARIABLETYPE_FLOAT;
-        }
-        
-        $form = json_decode(file_get_contents(__DIR__ . "/form.json"));
-        $form->elements[4]->visible = $isNumberVariable;
-        $form->elements[5]->visible = $isNumberVariable;
-        $form->elements[6]->visible = $isNumberVariable;
-        $form->elements[7]->visible = $isNumberVariable;
-        $form->elements[8]->visible = $isNumberVariable;
-        $form->elements[9]->visible = $isNumberVariable;
-        $form->elements[10]->visible = $isNumberVariable;
+        $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true);
+
+        $this->SetFormField($form['elements'], 'FilterPanel', 'visible', $this->IsNumberVariable($this->ReadPropertyInteger('Source')));
+        $this->SetFormField($form['elements'], 'LowFilterValue', 'enabled', $this->ReadPropertyBoolean('IsLowFilterActive'));
+        $this->SetFormField($form['elements'], 'HighFilterValue', 'enabled', $this->ReadPropertyBoolean('IsHighFilterActive'));
+        $this->SetFormField($form['elements'], 'MaxValueChange', 'enabled', $this->ReadPropertyBoolean('IsMaxValueChangeActive'));
+
+        $preview = $this->GetPreviewCaptions();
+        $this->SetFormField($form['actions'], 'PreviewSource', 'caption', $preview['PreviewSource']);
+        $this->SetFormField($form['actions'], 'PreviewValue', 'caption', $preview['PreviewValue']);
 
         return json_encode($form);
+    }
+
+    private function Filter(): bool
+    {
+        $sourceId = $this->ReadPropertyInteger('Source');
+
+        if (!IPS_VariableExists($sourceId) || $this->GetValueVariableID() === false) {
+            return false;
+        }
+
+        $sourceValue = GetValue($sourceId);
+
+        if ($this->IsNumberType($this->ReadAttributeInteger('SelectedType'))) {
+            if (!$this->FilterNumber($sourceValue)) {
+                return false;
+            }
+        }
+
+        return $this->Map($sourceValue);
+    }
+
+    private function FilterNumber($value): bool
+    {
+        $ignoreValues = json_decode($this->ReadPropertyString('ListOfIgnoreValues'));
+        if (is_array($ignoreValues)) {
+            foreach ($ignoreValues as $ignoreValue) {
+                if ($value == $ignoreValue->Value) {
+                    return false;
+                }
+            }
+        }
+
+        if ($this->ReadPropertyBoolean('IsMaxValueChangeActive')) {
+            $oldValue = $this->GetValue('Value');
+
+            if ($this->ReadPropertyBoolean('UseValueInverting')) {
+                $oldValue = $oldValue * -1;
+            }
+
+            $maxChange = $this->ReadPropertyFloat('MaxValueChange');
+            $this->SendDebug('MaxChange', (string) $maxChange, 0);
+            if (abs($oldValue - $value) > $maxChange) {
+                return false;
+            }
+        }
+
+        if ($this->ReadPropertyBoolean('IsLowFilterActive')) {
+            if ($value <= $this->ReadPropertyFloat('LowFilterValue')) {
+                return false;
+            }
+        }
+
+        if ($this->ReadPropertyBoolean('IsHighFilterActive')) {
+            if ($value >= $this->ReadPropertyFloat('HighFilterValue')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function Map($value): bool
+    {
+        $oldValue = $this->GetValue('Value');
+        $selectedType = $this->ReadAttributeInteger('SelectedType');
+
+        if (!$this->ReadPropertyBoolean('UseValueInverting')) {
+            $newValue = $value;
+        } elseif ($this->IsNumberType($selectedType)) {
+            $newValue = $value * -1;
+        } elseif ($selectedType == VARIABLETYPE_BOOLEAN) {
+            $newValue = !$value;
+        } else {
+            return true;
+        }
+
+        if ($newValue != $oldValue) {
+            $this->SetValue('Value', $newValue);
+        }
+
+        return true;
+    }
+
+    private function MaintainValueVariable(int $sourceId): void
+    {
+        if ($this->ReadPropertyBoolean('IsSelectedTypeLocked')) {
+            return;
+        }
+
+        //Get variable infos to define the output value type and profile
+        $sourceInfo = IPS_GetVariable($sourceId);
+
+        $variableProfile = '';
+        if ($sourceInfo['VariableCustomProfile'] != '') {
+            $variableProfile = $sourceInfo['VariableCustomProfile'];
+        } elseif ($sourceInfo['VariableProfile'] != '') {
+            $variableProfile = $sourceInfo['VariableProfile'];
+        }
+
+        //Only recreate the variable if the type changed, otherwise ID, links and archive data would be lost
+        $valueId = $this->GetValueVariableID();
+        if ($valueId !== false && IPS_GetVariable($valueId)['VariableType'] != $sourceInfo['VariableType']) {
+            $this->UnregisterVariable('Value');
+        }
+
+        switch ($sourceInfo['VariableType']) {
+            case VARIABLETYPE_BOOLEAN:
+                $this->RegisterVariableBoolean('Value', 'Value', $variableProfile, 0);
+                break;
+            case VARIABLETYPE_INTEGER:
+                $this->RegisterVariableInteger('Value', 'Value', $variableProfile, 0);
+                break;
+            case VARIABLETYPE_FLOAT:
+                $this->RegisterVariableFloat('Value', 'Value', $variableProfile, 0);
+                break;
+            default:
+                return;
+        }
+
+        $this->WriteAttributeInteger('SelectedType', $sourceInfo['VariableType']);
+    }
+
+    /**
+     * @return int|false
+     */
+    private function GetValueVariableID()
+    {
+        return @$this->GetIDForIdent('Value');
+    }
+
+    private function IsNumberType(int $type): bool
+    {
+        return $type == VARIABLETYPE_INTEGER || $type == VARIABLETYPE_FLOAT;
+    }
+
+    private function IsNumberVariable(int $variableId): bool
+    {
+        return $variableId > 0 && IPS_VariableExists($variableId) && $this->IsNumberType(IPS_GetVariable($variableId)['VariableType']);
+    }
+
+    private function UpdateFilterVisibility(int $variableId): void
+    {
+        $this->UpdateFormField('FilterPanel', 'visible', $this->IsNumberVariable($variableId));
+    }
+
+    private function GetPreviewCaptions(): array
+    {
+        $sourceId = $this->ReadPropertyInteger('Source');
+        $valueId = $this->GetValueVariableID();
+
+        $sourceText = IPS_VariableExists($sourceId) ? GetValueFormatted($sourceId) : '-';
+        $valueText = $valueId !== false ? GetValueFormatted($valueId) : '-';
+
+        return [
+            'PreviewSource' => $this->Translate('Source value') . ': ' . $sourceText,
+            'PreviewValue'  => $this->Translate('Decoupled value') . ': ' . $valueText
+        ];
+    }
+
+    private function UpdatePreview(): void
+    {
+        foreach ($this->GetPreviewCaptions() as $field => $caption) {
+            $this->UpdateFormField($field, 'caption', $caption);
+        }
+    }
+
+    /**
+     * Sets a parameter of a form field, searched by name, also inside panels and layouts.
+     */
+    private function SetFormField(array &$items, string $name, string $parameter, $value): bool
+    {
+        foreach ($items as &$item) {
+            if (($item['name'] ?? '') === $name) {
+                $item[$parameter] = $value;
+                return true;
+            }
+            if (isset($item['items']) && $this->SetFormField($item['items'], $name, $parameter, $value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -1,109 +1,176 @@
 {
     "elements": [
         {
-            "type": "CheckBox",
-            "name": "IsSelectedTypeLocked",
-            "caption": "Protect from Type or Profile Changing."
-        },
-        {
-            "type": "Label",
-            "caption": "At first configure must this checkbox to off.",
-            "italic": true
-        },
-        {
-            "type": "SelectVariable",
-            "caption": "Source Variable",
-            "name": "Source",
-            "validVariableTypes": [
-                0,
-                1,
-                2
-            ],
-            "onChange": "DC_VariableSelected($id, $Source);"
-        },
-        {
-            "type": "Label",
-            "caption": "Supported are Integer, Float and Boolean.",
-            "italic": true
-        },
-        {
-            "type": "CheckBox",
-            "name": "IsLowFilterActive",
-            "caption": "Low Filter Active",
-            "visible": false
-        },
-        {
-            "type": "NumberSpinner",
-            "name": "LowFilterValue",
-            "caption": "Filter all values lower then this value",
-            "moreDigits": true,
-            "visible": false
-        },
-        {
-            "type": "CheckBox",
-            "name": "IsHighFilterActive",
-            "caption": "High Filter Active",
-            "visible": false
-        },
-        {
-            "type": "NumberSpinner",
-            "name": "HighFilterValue",
-            "caption": "Filter all values higher then this value",
-            "moreDigits": true,
-            "visible": false
-        },
-        {
-            "type": "CheckBox",
-            "name": "IsMaxValueChangeActive",
-            "caption": "Max Value Change Active",
-            "visible": false
-        },
-        {
-            "type": "NumberSpinner",
-            "name": "MaxValueChange",
-            "caption": "Max Value Change",
-            "moreDigits": true,
-            "visible": false  
-        },
-        {
-            "type": "List",
-            "name": "ListOfIgnoreValues",
-            "caption": "List of ignored values",
-            "visible": false,
-            "rowCount": 5,
-            "add": true,
-            "delete": true,
-            "sort": {
-                "column": "Value",
-                "direction": "ascending"
-            },
-            "columns": [
+            "type": "ExpansionPanel",
+            "caption": "Source",
+            "expanded": true,
+            "items": [
                 {
-                "caption": "Value",
-                "name": "Value", 
-                "width": "75px",
-                "add": 0,
-                "edit": {
-                    "type": "NumberSpinner",
-                    "moreDigits": true
+                    "type": "SelectVariable",
+                    "name": "Source",
+                    "caption": "Source Variable",
+                    "width": "500px",
+                    "validVariableTypes": [
+                        0,
+                        1,
+                        2
+                    ],
+                    "onChange": "IPS_RequestAction($id, 'SourceChanged', $Source);"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Supported are Boolean, Integer and Float variables.",
+                    "italic": true
                 }
-            }
-            ],
-            "values": []
+            ]
         },
         {
-            "type": "CheckBox",
-            "name": "UseValueInverting",
-            "caption": "Should the Value Inverted?"
+            "type": "ExpansionPanel",
+            "name": "FilterPanel",
+            "caption": "Filter",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "Label",
+                    "caption": "Filters only apply to Integer and Float variables. A filtered value is not passed on, the decoupled variable keeps its last value.",
+                    "italic": true
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "CheckBox",
+                            "name": "IsLowFilterActive",
+                            "caption": "Lower limit",
+                            "width": "220px",
+                            "onChange": "IPS_RequestAction($id, 'ToggleLowFilter', $IsLowFilterActive);"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "name": "LowFilterValue",
+                            "caption": "Ignore values lower than or equal to",
+                            "digits": 2,
+                            "moreDigits": true
+                        }
+                    ]
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "CheckBox",
+                            "name": "IsHighFilterActive",
+                            "caption": "Upper limit",
+                            "width": "220px",
+                            "onChange": "IPS_RequestAction($id, 'ToggleHighFilter', $IsHighFilterActive);"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "name": "HighFilterValue",
+                            "caption": "Ignore values higher than or equal to",
+                            "digits": 2,
+                            "moreDigits": true
+                        }
+                    ]
+                },
+                {
+                    "type": "RowLayout",
+                    "items": [
+                        {
+                            "type": "CheckBox",
+                            "name": "IsMaxValueChangeActive",
+                            "caption": "Maximum change",
+                            "width": "220px",
+                            "onChange": "IPS_RequestAction($id, 'ToggleMaxValueChange', $IsMaxValueChangeActive);"
+                        },
+                        {
+                            "type": "NumberSpinner",
+                            "name": "MaxValueChange",
+                            "caption": "Ignore jumps larger than",
+                            "digits": 2,
+                            "moreDigits": true,
+                            "minimum": 0
+                        }
+                    ]
+                },
+                {
+                    "type": "List",
+                    "name": "ListOfIgnoreValues",
+                    "caption": "Ignore these values",
+                    "rowCount": 4,
+                    "add": true,
+                    "delete": true,
+                    "sort": {
+                        "column": "Value",
+                        "direction": "ascending"
+                    },
+                    "columns": [
+                        {
+                            "caption": "Value",
+                            "name": "Value",
+                            "width": "auto",
+                            "add": 0,
+                            "edit": {
+                                "type": "NumberSpinner",
+                                "digits": 2,
+                                "moreDigits": true
+                            }
+                        }
+                    ],
+                    "values": []
+                }
+            ]
         },
         {
-            "type": "Label",
-            "caption": "IMPORTANT: A combination of all Filters can be confusing. In case of Inverting it can be more confusing.",
-            "italic": true,
-            "bold": true
+            "type": "ExpansionPanel",
+            "caption": "Decoupled Variable",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "CheckBox",
+                    "name": "UseValueInverting",
+                    "caption": "Invert value (numbers: multiply by -1, Boolean: negate)"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "IsSelectedTypeLocked",
+                    "caption": "Keep type and profile of the decoupled variable"
+                },
+                {
+                    "type": "Label",
+                    "caption": "Activate only after the decoupled variable has been created. Then it keeps its type and profile, even if a source with a different type or profile is selected.",
+                    "italic": true
+                },
+                {
+                    "type": "Label",
+                    "caption": "Note: Combining several filters and inverting can be confusing. Use the preview below to check the result.",
+                    "italic": true
+                }
+            ]
         }
     ],
-    "actions": [        
+    "actions": [
+        {
+            "type": "Label",
+            "caption": "Preview",
+            "bold": true
+        },
+        {
+            "type": "RowLayout",
+            "items": [
+                {
+                    "type": "Label",
+                    "name": "PreviewSource",
+                    "caption": "Source value: -",
+                    "width": "300px"
+                },
+                {
+                    "type": "Label",
+                    "name": "PreviewValue",
+                    "caption": "Decoupled value: -"
+                }
+            ]
+        },
         {
             "type": "RowLayout",
             "items": [
@@ -123,7 +190,7 @@
             "items": [
                 {
                     "type": "Label",
-                    "caption": "This module is only for the not Commercial use!"
+                    "caption": "This module is for non-commercial use only!"
                 },
                 {
                     "type": "Image",
